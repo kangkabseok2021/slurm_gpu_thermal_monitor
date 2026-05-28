@@ -1,0 +1,65 @@
+version: '3.8'
+
+services:
+  slurmctld:
+    build:
+      context: ./docker
+    container_name: slurmctld
+    hostname: slurmctld
+    entrypoint: /entrypoint_controller.sh
+    volumes:
+      - munge-key:/etc/munge
+      - slurm-state:/var/spool/slurmctld
+      - ./jobs:/jobs
+      - ./cuda:/cuda
+    networks:
+      - slurm-net
+    healthcheck:
+      test: ["CMD-SHELL", "sinfo --noheader || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  slurmd1:
+    build:
+      context: ./docker
+    container_name: slurmd1
+    hostname: slurmd1
+    environment:
+      - SLURMD_NODENAME=slurmd1
+    entrypoint: /entrypoint_compute.sh
+    depends_on:
+      slurmctld:
+        condition: service_healthy
+    volumes:
+      - munge-key:/etc/munge
+      - ./jobs:/jobs
+      - ./cuda:/cuda
+    networks:
+      - slurm-net
+
+  slurmd2:
+    build:
+      context: ./docker
+    container_name: slurmd2
+    hostname: slurmd2
+    environment:
+      - SLURMD_NODENAME=slurmd2
+    entrypoint: /entrypoint_compute.sh
+    depends_on:
+      slurmctld:
+        condition: service_healthy
+    volumes:
+      - munge-key:/etc/munge
+      - ./jobs:/jobs
+      - ./cuda:/cuda
+    networks:
+      - slurm-net
+
+networks:
+  slurm-net:
+    driver: bridge
+
+volumes:
+  munge-key:
+  slurm-state:

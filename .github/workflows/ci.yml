@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  python-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          
+      - name: Install dependencies
+        run: |
+          pip install ".[dev]"
+          
+      - name: Run pytest
+        run: |
+          pytest tests/ --cov=monitor --cov-report=xml
+          
+      - name: Coverage Gate
+        run: |
+          COVERAGE=$(python -c "import xml.etree.ElementTree as ET; print(ET.parse('coverage.xml').getroot().attrib['line-rate'])")
+          python -c "assert float($COVERAGE) >= 0.85, f'Coverage {float($COVERAGE)} is below 0.85'"
+
+  docker-build:
+    needs: python-test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Docker Compose Build
+        run: docker compose build
+        
+      - name: Docker Compose Up
+        run: docker compose up -d
+        
+      - name: Wait for Slurm Cluster
+        run: sleep 25
+        
+      - name: Verify Slurm Nodes Idle
+        run: docker exec slurmctld sinfo --noheader
+        
+      - name: Docker Compose Down
+        run: docker compose down -v
