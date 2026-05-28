@@ -8,6 +8,13 @@ dependencies = [
     "pydantic>=2.0"
 ]
 
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["monitor*"]
+
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0",
